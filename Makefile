@@ -1,5 +1,21 @@
 K=kernel
 U=user
+A=arch
+
+ARCH_SRCS = \
+  $A/mod01_if_stage.c \
+  $A/mod02_id_stage.c \
+  $A/mod03_regfile.c \
+  $A/mod04_ex_stage.c \
+  $A/mod05_mem_stage.c \
+  $A/mod06_wb_stage.c \
+  $A/mod07_hazard_unit.c \
+  $A/mod08_forwarding_unit.c \
+  $A/mod09_branch_predictor.c \
+  $A/mod10_cache.c \
+  $A/cpu_pipeline.c
+
+ARCH_OBJS = $(ARCH_SRCS:.c=.o)
 
 OBJS = \
   $K/entry.o \
@@ -61,7 +77,7 @@ OBJCOPY = $(TOOLPREFIX)objcopy
 OBJDUMP = $(TOOLPREFIX)objdump
 
 # Deterministic builds.
-DETFLAGS = -ffile-prefix-map=$(CURDIR)=.
+DETFLAGS = -ffile-prefix-map="$(CURDIR)=."
 
 CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb -gdwarf-2
 CFLAGS += $(DETFLAGS)
@@ -120,6 +136,23 @@ $U/_forktest: $U/forktest.o $(ULIB)
 	$(LD) $(LDFLAGS) -N -e main -Ttext 0 -o $U/_forktest $U/forktest.o $U/ulib.o $U/usys.o
 	$(OBJDUMP) -S $U/_forktest > $U/forktest.asm
 
+$U/_archsim: $U/archsim.o $(ARCH_OBJS) $(ULIB) $U/user.ld
+	$(LD) $(LDFLAGS) -T $U/user.ld -o $U/_archsim $U/archsim.o $(ARCH_OBJS) $(ULIB)
+	$(OBJDUMP) -S $U/_archsim > $U/archsim.asm
+	$(OBJDUMP) -t $U/_archsim | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $U/archsim.sym
+
+$U/_archtest: $U/archtest.o $A/arch_tests.o $(ARCH_OBJS) $(ULIB) $U/user.ld
+	$(LD) $(LDFLAGS) -T $U/user.ld -o $U/_archtest $U/archtest.o $A/arch_tests.o $(ARCH_OBJS) $(ULIB)
+	$(OBJDUMP) -S $U/_archtest > $U/archtest.asm
+	$(OBJDUMP) -t $U/_archtest | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $U/archtest.sym
+
+tests/test_all_modules: tests/test_all_modules.c $A/arch_tests.c $(ARCH_SRCS)
+	gcc -Wall -Werror -O2 -std=gnu99 -DARCH_HOST_TEST -I. -o tests/test_all_modules tests/test_all_modules.c $A/arch_tests.c $(ARCH_SRCS)
+
+.PHONY: arch-test
+arch-test: tests/test_all_modules
+	./tests/test_all_modules
+
 mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
 	gcc -Wno-unknown-attributes -I. -o mkfs/mkfs mkfs/mkfs.c
 
@@ -138,7 +171,10 @@ UPROGS=\
 	$U/_kill\
 	$U/_ln\
 	$U/_ls\
-    $U/_ps\
+	$U/_ps\
+	$U/_cpuinfo\
+	$U/_archsim\
+	$U/_archtest\
 	$U/_mkdir\
 	$U/_rm\
 	$U/_sh\
@@ -155,13 +191,14 @@ UPROGS=\
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
--include kernel/*.d user/*.d
+-include kernel/*.d user/*.d arch/*.d
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*.d */*.asm */*.sym \
 	$K/kernel fs.img \
 	mkfs/mkfs .gdbinit \
+	tests/test_all_modules \
         $U/usys.S \
 	$(UPROGS)
 

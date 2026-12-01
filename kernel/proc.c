@@ -741,3 +741,19 @@ psdump(void)
     release(&p->lock);
   }
 }
+
+int
+countprocs(void)
+{
+  struct proc *p;
+  int count = 0;
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state != UNUSED) {
+      count++;
+    }
+    release(&p->lock);
+  }
+  return count;
+}

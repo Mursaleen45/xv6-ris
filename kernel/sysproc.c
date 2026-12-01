@@ -6,6 +6,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "vm.h"
+#include "archinfo.h"
 
 uint64
 sys_exit(void)
@@ -114,5 +115,35 @@ uint64
 sys_psdump(void)
 {
   psdump();
+  return 0;
+}
+
+uint64
+sys_archinfo(void)
+{
+  uint64 dst;
+  struct archinfo info;
+  struct proc *p = myproc();
+
+  argaddr(0, &dst);
+
+  info.max_cpus = NCPU;
+  push_off();
+  info.hartid = cpuid();
+  pop_off();
+
+  acquire(&tickslock);
+  info.ticks = ticks;
+  release(&tickslock);
+
+  info.active_procs = countprocs();
+  info.free_pages = kfreepages();
+  info.total_mem_bytes = PHYSTOP - KERNBASE;
+  info.page_size = PGSIZE;
+  info.arch_modules = 10;
+
+  if (copyout(p->pagetable, p->sz, dst, (char *)&info, sizeof(info)) < 0) {
+    return -1;
+  }
   return 0;
 }
