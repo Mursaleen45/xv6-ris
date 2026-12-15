@@ -105,6 +105,9 @@ extern uint64 sys_close(void);
 extern uint64 sys_sync(void);
 extern uint64 sys_psdump(void);
 extern uint64 sys_archinfo(void);
+extern uint64 sys_osinfo(void);
+
+static uint64 k_syscall_count = 0;
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -134,6 +137,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_sync]     = sys_sync,
   [SYS_psdump]   = sys_psdump,
   [SYS_archinfo] = sys_archinfo,
+  [SYS_osinfo]   = sys_osinfo,
   // clang-format on
 };
 
@@ -147,9 +151,16 @@ syscall(void)
   if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
     // Use num to lookup the system call function for num, call it,
     // and store its return value in p->trapframe->a0
+    __sync_fetch_and_add(&k_syscall_count, 1);
     p->trapframe->a0 = syscalls[num]();
   } else {
     printk("%d %s: unknown sys call %d\n", p->pid, p->name, num);
     p->trapframe->a0 = -1;
   }
+}
+
+uint64
+syscall_total(void)
+{
+  return __sync_fetch_and_add(&k_syscall_count, 0);
 }

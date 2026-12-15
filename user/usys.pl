@@ -45,4 +45,5 @@ entry("uptime");
 entry("sync");
 entry("psdump");
 entry("archinfo");
+entry("osinfo");
 

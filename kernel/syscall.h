@@ -23,3 +23,4 @@
 #define SYS_sync     22
 #define SYS_psdump   23
 #define SYS_archinfo 24
+#define SYS_osinfo   25

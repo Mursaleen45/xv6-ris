@@ -1,6 +1,7 @@
 K=kernel
 U=user
 A=arch
+O=os
 
 ARCH_SRCS = \
   $A/mod01_if_stage.c \
@@ -16,6 +17,21 @@ ARCH_SRCS = \
   $A/cpu_pipeline.c
 
 ARCH_OBJS = $(ARCH_SRCS:.c=.o)
+
+OS_SRCS = \
+  $O/mod01_process.c \
+  $O/mod02_scheduler.c \
+  $O/mod03_sync.c \
+  $O/mod04_deadlock.c \
+  $O/mod05_memalloc.c \
+  $O/mod06_vmem.c \
+  $O/mod07_filesystem.c \
+  $O/mod08_disk_sched.c \
+  $O/mod09_ipc.c \
+  $O/mod10_trap_protect.c \
+  $O/os_system.c
+
+OS_OBJS = $(OS_SRCS:.c=.o)
 
 OBJS = \
   $K/entry.o \
@@ -146,12 +162,31 @@ $U/_archtest: $U/archtest.o $A/arch_tests.o $(ARCH_OBJS) $(ULIB) $U/user.ld
 	$(OBJDUMP) -S $U/_archtest > $U/archtest.asm
 	$(OBJDUMP) -t $U/_archtest | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $U/archtest.sym
 
+$U/_ossim: $U/ossim.o $(OS_OBJS) $(ULIB) $U/user.ld
+	$(LD) $(LDFLAGS) -T $U/user.ld -o $U/_ossim $U/ossim.o $(OS_OBJS) $(ULIB)
+	$(OBJDUMP) -S $U/_ossim > $U/ossim.asm
+	$(OBJDUMP) -t $U/_ossim | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $U/ossim.sym
+	$(OBJCOPY) --strip-debug $U/_ossim
+
+$U/_ostest: $U/ostest.o $O/os_tests.o $(OS_OBJS) $(ULIB) $U/user.ld
+	$(LD) $(LDFLAGS) -T $U/user.ld -o $U/_ostest $U/ostest.o $O/os_tests.o $(OS_OBJS) $(ULIB)
+	$(OBJDUMP) -S $U/_ostest > $U/ostest.asm
+	$(OBJDUMP) -t $U/_ostest | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $U/ostest.sym
+	$(OBJCOPY) --strip-debug $U/_ostest
+
 tests/test_all_modules: tests/test_all_modules.c $A/arch_tests.c $(ARCH_SRCS)
 	gcc -Wall -Werror -O2 -std=gnu99 -DARCH_HOST_TEST -I. -o tests/test_all_modules tests/test_all_modules.c $A/arch_tests.c $(ARCH_SRCS)
 
 .PHONY: arch-test
 arch-test: tests/test_all_modules
 	./tests/test_all_modules
+
+tests/test_os_modules: tests/test_os_modules.c $O/os_tests.c $(OS_SRCS)
+	gcc -Wall -Werror -O2 -std=gnu99 -DOS_HOST_TEST -I. -o tests/test_os_modules tests/test_os_modules.c $O/os_tests.c $(OS_SRCS)
+
+.PHONY: os-test
+os-test: tests/test_os_modules
+	./tests/test_os_modules
 
 mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
 	gcc -Wno-unknown-attributes -I. -o mkfs/mkfs mkfs/mkfs.c
@@ -175,6 +210,9 @@ UPROGS=\
 	$U/_cpuinfo\
 	$U/_archsim\
 	$U/_archtest\
+	$U/_osinfo\
+	$U/_ossim\
+	$U/_ostest\
 	$U/_mkdir\
 	$U/_rm\
 	$U/_sh\
@@ -191,7 +229,7 @@ UPROGS=\
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
--include kernel/*.d user/*.d arch/*.d
+-include kernel/*.d user/*.d arch/*.d os/*.d
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
@@ -199,6 +237,7 @@ clean:
 	$K/kernel fs.img \
 	mkfs/mkfs .gdbinit \
 	tests/test_all_modules \
+	tests/test_os_modules \
         $U/usys.S \
 	$(UPROGS)
 

@@ -14,6 +14,7 @@ struct proc *initproc;
 
 int nextpid = 1;
 struct spinlock pid_lock;
+static uint64 k_ctx_switches = 0;
 
 extern void forkret(void);
 static void freeproc(struct proc *p);
@@ -450,6 +451,7 @@ scheduler(void)
         // before jumping back to us.
         p->state = RUNNING;
         c->proc = p;
+        __sync_fetch_and_add(&k_ctx_switches, 1);
         swtch(&c->context, &p->context);
 
         // Don't re-enable interrupts on release.
@@ -756,4 +758,45 @@ countprocs(void)
     release(&p->lock);
   }
   return count;
+}
+
+void
+os_proc_stats(int *active, int *runnable, int *running, int *sleeping,
+              int *zombie, uint64 *ctx_switches)
+{
+  struct proc *p;
+  int n_active = 0;
+  int n_runnable = 0;
+  int n_running = 0;
+  int n_sleeping = 0;
+  int n_zombie = 0;
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state != UNUSED) {
+      n_active++;
+      if (p->state == RUNNABLE)
+        n_runnable++;
+      else if (p->state == RUNNING)
+        n_running++;
+      else if (p->state == SLEEPING)
+        n_sleeping++;
+      else if (p->state == ZOMBIE)
+        n_zombie++;
+    }
+    release(&p->lock);
+  }
+
+  if (active)
+    *active = n_active;
+  if (runnable)
+    *runnable = n_runnable;
+  if (running)
+    *running = n_running;
+  if (sleeping)
+    *sleeping = n_sleeping;
+  if (zombie)
+    *zombie = n_zombie;
+  if (ctx_switches)
+    *ctx_switches = __sync_fetch_and_add(&k_ctx_switches, 0);
 }

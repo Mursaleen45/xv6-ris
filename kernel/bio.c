@@ -30,6 +30,8 @@ struct {
   // Sorted by how recently the buffer was used.
   // head.next is most recent, head.prev is least.
   struct buf head;
+  uint64 hits;
+  uint64 misses;
 } bcache;
 
 void
@@ -65,6 +67,7 @@ bget(uint dev, uint blockno)
   for (b = bcache.head.next; b != &bcache.head; b = b->next) {
     if (b->dev == dev && b->blockno == blockno) {
       b->refcnt++;
+      bcache.hits++;
       release(&bcache.lock);
       acquiresleep(&b->lock);
       return b;
@@ -79,6 +82,7 @@ bget(uint dev, uint blockno)
       b->blockno = blockno;
       b->valid = 0;
       b->refcnt = 1;
+      bcache.misses++;
       release(&bcache.lock);
       acquiresleep(&b->lock);
       return b;
@@ -149,5 +153,16 @@ bunpin(struct buf *b)
 {
   acquire(&bcache.lock);
   b->refcnt--;
+  release(&bcache.lock);
+}
+
+void
+bcache_stats(uint64 *hits, uint64 *misses)
+{
+  acquire(&bcache.lock);
+  if (hits)
+    *hits = bcache.hits;
+  if (misses)
+    *misses = bcache.misses;
   release(&bcache.lock);
 }

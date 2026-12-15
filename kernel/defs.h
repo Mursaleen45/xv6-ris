@@ -17,6 +17,7 @@ void            brelse(struct buf*);
 void            bwrite(struct buf*);
 void            bpin(struct buf*);
 void            bunpin(struct buf*);
+void            bcache_stats(uint64*, uint64*);
 
 // console.c
 void            consoleinit(void);
@@ -34,6 +35,7 @@ void            fileinit(void);
 int             fileread(struct file*, uint64, int n);
 int             filestat(struct file*, uint64 addr);
 int             filewrite(struct file*, uint64, int n);
+int             countopenfiles(void);
 
 // fs.c
 void            fsinit(int);
@@ -106,6 +108,7 @@ int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
 void            procdump(void);
 void            psdump(void);
 int             countprocs(void);
+void            os_proc_stats(int*, int*, int*, int*, int*, uint64*);
 
 // swtch.S
 void            swtch(struct context*, struct context*);
@@ -140,6 +143,7 @@ void            argaddr(int, uint64 *);
 int             fetchstr(uint64, char*, int);
 int             fetchaddr(uint64, uint64*);
 void            syscall();
+uint64          syscall_total(void);
 
 // trap.c
 extern uint     ticks;

@@ -7,6 +7,7 @@
 #include "proc.h"
 #include "vm.h"
 #include "archinfo.h"
+#include "osinfo.h"
 
 uint64
 sys_exit(void)
@@ -141,6 +142,39 @@ sys_archinfo(void)
   info.total_mem_bytes = PHYSTOP - KERNBASE;
   info.page_size = PGSIZE;
   info.arch_modules = 10;
+
+  if (copyout(p->pagetable, p->sz, dst, (char *)&info, sizeof(info)) < 0) {
+    return -1;
+  }
+  return 0;
+}
+
+uint64
+sys_osinfo(void)
+{
+  uint64 dst;
+  struct osinfo info;
+  struct proc *p = myproc();
+
+  argaddr(0, &dst);
+
+  info.os_modules = 10;
+  info.max_procs = NPROC;
+  os_proc_stats(&info.active_procs, &info.runnable_procs, &info.running_procs,
+                &info.sleeping_procs, &info.zombie_procs, &info.ctx_switches);
+
+  info.open_files = countopenfiles();
+  info.max_files = NFILE;
+  info.nbuf = NBUF;
+
+  acquire(&tickslock);
+  info.ticks = ticks;
+  release(&tickslock);
+
+  info.syscall_count = syscall_total();
+  bcache_stats(&info.bcache_hits, &info.bcache_misses);
+  info.free_pages = kfreepages();
+  info.total_mem_bytes = PHYSTOP - KERNBASE;
 
   if (copyout(p->pagetable, p->sz, dst, (char *)&info, sizeof(info)) < 0) {
     return -1;

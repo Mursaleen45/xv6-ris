@@ -2,6 +2,7 @@
 
 struct stat;
 struct archinfo;
+struct osinfo;
 
 // system calls
 int fork(void);
@@ -28,6 +29,7 @@ int uptime(void);
 int sync(void);
 int psdump(void);
 int archinfo(struct archinfo *);
+int osinfo(struct osinfo *);
 
 // ulib.c
 int stat(const char *, struct stat *);
